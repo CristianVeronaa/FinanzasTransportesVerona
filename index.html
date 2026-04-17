@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Transportes Verona — Acceso</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500;700;800&family=Inter:wght@400;600;700;800&display=swap"
+        rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="global.css?v=3">
+</head>
+
+<body
+    style="background: var(--surface2); min-height: 100vh; display: flex; align-items: center; justify-content: center;">
+    <div id="login-overlay" style="position: static; background: transparent;">
+        <div class="login-card">
+            <img src="logotipo.jpeg" class="login-logo" alt="Transportes Verona">
+            <h2 style="margin-bottom: 10px; font-family: 'Syne';">Acceso al Sistema</h2>
+
+            <div id="login-status" style="display:none;" class="login-status"></div>
+
+            <div class="login-form" style="margin-top:20px;">
+                <label style="font-size: 13px; font-weight: 600; margin-bottom: 8px; display: block;">Tipo de
+                    Usuario</label>
+                <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                    <button type="button" class="role-btn active" id="btn-worker"
+                        onclick="setRole('trabajador')">Trabajador</button>
+                    <button type="button" class="role-btn" id="btn-admin"
+                        onclick="setRole('admin')">Soporte</button>
+                </div>
+                <label style="font-size: 13px; font-weight: 600; margin-bottom: 8px; display: block;">Contraseña /
+                    PIN</label>
+                <input type="password" id="login-pin" class="login-input" placeholder="••••">
+                <button class="btn btn-primary" style="width: 100%; padding: 14px; margin-top:6px;" onclick="doLogin()" id="btn-login">
+                    <i data-lucide="log-in" style="width:16px;height:16px;"></i> Entrar al Sistema
+                </button>
+            </div>
+
+            <div class="login-divider">Sistema Local</div>
+            <p style="color: var(--muted2); font-size: 12px; line-height: 1.6;">
+                Los datos se guardan en el servidor local de tu red. No se requiere conexión a internet.
+            </p>
+        </div>
+    </div>
+
+    <div id="toast"
+        style="position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--text); padding: 12px 24px; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); display: none; align-items: center; gap: 10px; z-index: 10000; border: 1px solid var(--border);">
+        <span id="toast-icon">✓</span><span id="toast-msg">Cargando...</span>
+    </div>
+
+    <script>
+        let selectedRole = 'trabajador';
+        let security = { workerPin: '0000', adminPin: '1234' };
+
+        function setRole(r) {
+            selectedRole = r;
+            document.getElementById('btn-worker').className = r === 'trabajador' ? 'role-btn active' : 'role-btn';
+            document.getElementById('btn-admin').className = r === 'admin' ? 'role-btn active' : 'role-btn';
+        }
+
+        function showStatus(msg, type) {
+            const el = document.getElementById('login-status');
+            el.style.display = 'flex';
+            el.className = 'login-status ' + type;
+            const icons = { connecting: 'loader', connected: 'check-circle', error: 'x-circle' };
+            el.innerHTML = `<i data-lucide="${icons[type] || 'info'}" style="width:18px;height:18px;flex-shrink:0;"></i><span>${msg}</span>`;
+            lucide.createIcons();
+        }
+
+        async function loadPins() {
+            try {
+                const res = await fetch('/api/data');
+                if (!res.ok) throw new Error('No se pudo conectar al servidor');
+                const data = await res.json();
+                if (data.security) {
+                    security = data.security;
+                }
+            } catch (e) {
+                // Si no hay servidor, usar PINs por defecto
+                console.warn('No se pudo leer del servidor, usando PINs por defecto.', e);
+                showStatus('Servidor no encontrado — usando PINs por defecto', 'error');
+            }
+        }
+
+        async function doLogin() {
+            const pin = document.getElementById('login-pin').value;
+            const btn = document.getElementById('btn-login');
+            btn.disabled = true;
+            btn.innerHTML = '<i data-lucide="loader" style="width:16px;height:16px;animation:spin 1s linear infinite;"></i> Verificando...';
+            lucide.createIcons();
+
+            // Cargar PINs del servidor
+            await loadPins();
+
+            const targetPin = selectedRole === 'admin' ? security.adminPin : security.workerPin;
+
+            if (pin === targetPin) {
+                localStorage.setItem('tv_session', JSON.stringify({ role: selectedRole, expiry: Date.now() + 86400000 }));
+                showStatus('Acceso concedido', 'connected');
+                setTimeout(() => window.location.href = 'finanzas.html', 600);
+            } else {
+                showStatus('PIN incorrecto', 'error');
+                document.getElementById('login-pin').value = '';
+                btn.disabled = false;
+                btn.innerHTML = '<i data-lucide="log-in" style="width:16px;height:16px;"></i> Entrar al Sistema';
+                lucide.createIcons();
+                setTimeout(() => document.getElementById('login-pin').focus(), 100);
+            }
+        }
+
+        function checkSession() {
+            const session = JSON.parse(localStorage.getItem('tv_session'));
+            if (session && session.expiry > Date.now()) {
+                window.location.href = 'finanzas.html';
+            }
+        }
+
+        function toast(msg, type = 'success') {
+            const t = document.getElementById('toast');
+            const m = document.getElementById('toast-msg');
+            const i = document.getElementById('toast-icon');
+            m.textContent = msg;
+            i.textContent = type === 'success' ? '✓' : '✕';
+            t.style.display = 'flex';
+            setTimeout(() => t.style.display = 'none', 3000);
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Enter') doLogin();
+        });
+
+        checkSession();
+        lucide.createIcons();
+    </script>
+</body>
+
+</html>

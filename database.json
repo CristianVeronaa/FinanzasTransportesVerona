@@ -1,0 +1,15 @@
+{
+  "facturas": [],
+  "gastos": [],
+  "ingresos": [],
+  "clientes": [],
+  "vehiculos": [],
+  "creditos": [],
+  "currentMonth": 2,
+  "currentYear": 2026,
+  "security": {
+    "workerPin": "0000",
+    "adminPin": "1234"
+  },
+  "updated_at": "2026-03-17T16:54:00.532Z"
+}
